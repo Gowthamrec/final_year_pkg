@@ -1,0 +1,55 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>final_year_pkg</name>
+  <version>1.0.0</version>
+  <description>Final Year Project — Ackermann autonomous car: real hardware mapping, localization, and navigation using LiDAR, camera, SLAM, and Nav2</description>
+  <maintainer email="gowthamcr66@gmail.com">surjith</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
+
+  <!-- Navigation & Mapping -->
+  <depend>nav2_bringup</depend>
+  <depend>nav2_smac_planner</depend>
+  <depend>nav2_regulated_pure_pursuit_controller</depend>
+  <depend>slam_toolbox</depend>
+
+  <!-- Robot description & control -->
+  <depend>robot_state_publisher</depend>
+  <depend>joint_state_publisher</depend>
+  <depend>xacro</depend>
+  <depend>controller_manager</depend>
+  <depend>joint_state_broadcaster</depend>
+  <depend>joint_trajectory_controller</depend>
+  <depend>velocity_controllers</depend>
+  <depend>position_controllers</depend>
+
+  <!-- Sensors -->
+  <depend>rplidar_ros</depend>
+  <depend>usb_cam</depend>
+  <depend>topic_tools</depend>
+
+  <!-- Vision & TF -->
+  <depend>cv_bridge</depend>
+  <depend>image_transport</depend>
+  <depend>tf2</depend>
+  <depend>tf2_ros</depend>
+
+  <!-- Messages -->
+  <depend>sensor_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>nav_msgs</depend>
+
+  <!-- ROS2 clients -->
+  <depend>rclpy</depend>
+  <depend>rclcpp</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
