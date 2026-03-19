@@ -37,6 +37,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
 from ament_index_python.packages import get_package_share_directory
 
 
@@ -114,6 +115,28 @@ def generate_launch_description():
         )
     )
 
+    # ── 7. Obstacle Manager (Safety Layer) ────────────────────────────────────
+    #      Monitors BOTH LiDAR (/scan) and Camera (/detections)
+    #      Stops car if either detects obstacles
+    #      LiDAR detection zones:
+    #        • 1.0m - 3.0m: Warning zone (early stop signal)
+    #        • < 1.0m: Critical zone (emergency stop)
+    obstacle_manager = Node(
+        package='final_year_pkg',
+        executable='obstacle_manager_node.py',
+        name='obstacle_manager_node',
+        output='screen',
+        parameters=[{
+            'critical_range_m': '1.0',           # Stop if obstacle within 1 meter
+            'warning_range_m': '3.0',            # Extra safety buffer (1-3m warning)
+            'stop_duration_sec': '5.0',          # Wait time before checking if moved
+            'movement_threshold_m': '0.15',      # Min change to consider obstacle moved
+            'check_angle_deg': '60.0',           # Watch front 60° sector
+            'pass_rate_hz': '20.0',              # Safety loop frequency
+            'detection_classes': 'person,car,truck,bus,motorcycle,bicycle,dog,cat',
+        }]
+    )
+
     banner = LogInfo(msg=[
         '\n',
         '=======================================================\n',
@@ -133,10 +156,11 @@ def generate_launch_description():
         serial_port_arg,
         camera_device_arg,
         banner,
-        robot_state,   # Step 1: TF tree
-        lidar,         # Step 2: /scan
-        camera,        # Step 3: /image
-        localization,  # Step 4: AMCL
-        nav2,          # Step 5: path planning
-        vision,        # Step 6: vision + stop + steer
+        robot_state,      # Step 1: TF tree
+        lidar,            # Step 2: /scan
+        camera,           # Step 3: /image + object detection
+        localization,     # Step 4: AMCL
+        nav2,             # Step 5: path planning
+        vision,           # Step 6: vision + speed control
+        obstacle_manager, # Step 7: safety (monitors LiDAR + camera)
     ])

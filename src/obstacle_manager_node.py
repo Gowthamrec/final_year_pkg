@@ -28,22 +28,24 @@ Monitors /scan for critical-range obstacles and implements:
 
 TOPICS:
   Subscribes:
-    /scan              (LaserScan)  — obstacle monitoring
-    /cmd_vel           (Twist)      — from lane_follower, pass through or zero
-    /risk_level        (String)     — current risk level
-    /current_goal      (PoseStamped)— optional: current Nav2 goal for replan
+    /scan              (LaserScan)     — obstacle monitoring from LiDAR
+    /detections        (String)        — object detection results from YOLOv8
+    /cmd_vel           (Twist)        — from navigation, pass through or zero
+    /risk_level        (String)       — current risk level
+    /current_goal      (PoseStamped)  — optional: current Nav2 goal for replan
 
   Publishes:
-    /cmd_vel_safe      (Twist)      — to arduino_bridge (zeroed when stopping)
-    /obstacle_status   (String)     — current state machine state
-    /replan_trigger    (Bool)       — signals Nav2 to replan
+    /cmd_vel_safe      (Twist)        — to arduino_bridge (zeroed when stopping)
+    /obstacle_status   (String)       — current state machine state
+    /replan_trigger    (Bool)         — signals Nav2 to replan
 
 PARAMETERS:
-    critical_range_m      : 0.30   Distance (m) triggering emergency stop
-    stop_duration_sec     : 5.0   Seconds to wait before checking
-    movement_threshold_m  : 0.15   Min change in scan to consider object moved
-    check_angle_deg       : 60.0   Front sector angle to watch
-    pass_rate_hz          : 20.0   Timer rate for cmd_vel passthrough
+    critical_range_m      : 0.30      Distance (m) triggering emergency stop (LiDAR)
+    detection_classes     : person,car,truck,bus,motorcycle,bicycle  Classes that trigger stop
+    stop_duration_sec     : 5.0       Seconds to wait before checking
+    movement_threshold_m  : 0.15      Min change in scan to consider object moved
+    check_angle_deg       : 60.0      Front sector angle to watch
+    pass_rate_hz          : 20.0      Timer rate for cmd_vel passthrough
 """
 
 import math
@@ -74,33 +76,50 @@ class ObstacleManagerNode(Node):
         super().__init__('obstacle_manager_node')
 
         # ── Parameters ──
-        self.declare_parameter('critical_range_m', '0.30')
+        self.declare_parameter('critical_range_m', '1.0')
+        self.declare_parameter('warning_range_m', '3.0')
         self.declare_parameter('stop_duration_sec', '5.0')
         self.declare_parameter('movement_threshold_m', '0.15')
         self.declare_parameter('check_angle_deg', '60.0')
         self.declare_parameter('pass_rate_hz', '20.0')
+        self.declare_parameter('detection_classes', 'person,car,truck,bus,motorcycle,bicycle,dog,cat')
 
         self.critical_range = float(self.get_parameter('critical_range_m').value)
+        self.warning_range = float(self.get_parameter('warning_range_m').value)
         self.stop_duration = float(self.get_parameter('stop_duration_sec').value)
         self.move_thresh = float(self.get_parameter('movement_threshold_m').value)
         self.check_angle = float(self.get_parameter('check_angle_deg').value)
         pass_rate = float(self.get_parameter('pass_rate_hz').value)
+        
+        # Dangerous object classes that trigger stop
+        detection_str = self.get_parameter('detection_classes').value
+        self.dangerous_classes = set(cls.strip().lower() for cls in detection_str.split(','))
+        
+        self.get_logger().info(f"Monitoring for dangerous objects: {self.dangerous_classes}")
+        self.get_logger().info(
+            f'LiDAR Detection Zones:\n'
+            f'  • Critical zone: < {self.critical_range}m → IMMEDIATE STOP\n'
+            f'  • Warning zone: {self.critical_range}m - {self.warning_range}m → STOP'
+        )
 
         # ── State ──
         self.state = self.MONITORING
         self.state_lock = threading.Lock()
-        self.latest_cmd = Twist()           # Latest /cmd_vel from lane_follower
+        self.latest_cmd = Twist()           # Latest /cmd_vel from navigation
         self.current_scan = None            # Latest LaserScan
         self.scan_at_stop = None            # LiDAR reading when stop triggered
         self.stop_start_time = None         # When the stop began
         self.current_goal = None            # Current Nav2 goal (for replanning)
         self.risk_level = 'NORMAL'
+        self.detected_objects = []          # Latest detections from camera (YOLOv8)
+        self.dangerous_object_detected = False  # Flag if dangerous object in view
 
         # ── Subscribers ──
         self.create_subscription(LaserScan, '/scan', self._scan_callback, 10)
         self.create_subscription(Twist, '/cmd_vel', self._cmd_vel_callback, 10)
         self.create_subscription(String, '/risk_level', self._risk_callback, 10)
         self.create_subscription(PoseStamped, '/current_goal', self._goal_callback, 10)
+        self.create_subscription(String, '/detections', self._detections_callback, 10)
 
         # ── Publishers ──
         self.cmd_pub = self.create_publisher(Twist, '/cmd_vel_safe', 10)
@@ -136,6 +155,27 @@ class ObstacleManagerNode(Node):
 
     def _goal_callback(self, msg: PoseStamped):
         self.current_goal = msg
+
+    def _detections_callback(self, msg: String):
+        """Parse YOLOv8 detections and check for dangerous objects."""
+        import json
+        try:
+            data = json.loads(msg.data)
+            self.detected_objects = data if isinstance(data, list) else []
+            
+            # Check if any detected object is in dangerous_classes
+            self.dangerous_object_detected = False
+            for obj in self.detected_objects:
+                class_name = obj.get('class', '').lower()
+                if class_name in self.dangerous_classes:
+                    self.dangerous_object_detected = True
+                    self.get_logger().warn(
+                        f"DANGEROUS OBJECT DETECTED: {class_name} "
+                        f"(confidence: {obj.get('confidence', 0):.2f})"
+                    )
+                    break
+        except Exception as e:
+            self.get_logger().debug(f"Failed to parse detections: {e}")
 
     # ──────────────────────────────────────────────────────────────
     # LiDAR Utilities
@@ -233,13 +273,32 @@ class ObstacleManagerNode(Node):
 
         # ── MONITORING: normal pass-through ────────────────────────
         if self.state == self.MONITORING:
-            # Check for critical obstacle
-            if min_dist < self.critical_range:
+            # Check for obstacle in critical or warning zone
+            in_critical = min_dist < self.critical_range
+            in_warning = min_dist < self.warning_range
+            
+            if in_critical:
                 self.get_logger().warn(
-                    f'🚨 CRITICAL obstacle at {min_dist:.2f}m '
-                    f'(threshold: {self.critical_range}m) → STOPPING'
+                    f'🚨 CRITICAL zone (< {self.critical_range}m): obstacle at {min_dist:.2f}m → IMMEDIATE STOP'
                 )
-                self.scan_at_stop = scan       # Record scan before stop
+                self.scan_at_stop = scan
+                self.stop_start_time = time.time()
+                self.state = self.CRITICAL_STOP
+                self._publish_zero()
+            elif in_warning:
+                self.get_logger().warn(
+                    f'⚠️  WARNING zone ({self.critical_range}m - {self.warning_range}m): obstacle at {min_dist:.2f}m → STOPPING'
+                )
+                self.scan_at_stop = scan
+                self.stop_start_time = time.time()
+                self.state = self.CRITICAL_STOP
+                self._publish_zero()
+            # Also check for dangerous objects detected by camera
+            elif self.dangerous_object_detected:
+                self.get_logger().warn(
+                    f'⚠️  DANGEROUS OBJECT DETECTED (camera/YOLOv8) → STOPPING'
+                )
+                self.scan_at_stop = scan
                 self.stop_start_time = time.time()
                 self.state = self.CRITICAL_STOP
                 self._publish_zero()
