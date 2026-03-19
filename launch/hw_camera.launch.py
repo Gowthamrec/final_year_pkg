@@ -24,7 +24,7 @@ def generate_launch_description():
 
     device_arg = DeclareLaunchArgument(
         'camera_device',
-        default_value='/dev/video0',
+        default_value='/dev/video2',
         description='Video device for USB webcam'
     )
     width_arg = DeclareLaunchArgument(

@@ -19,6 +19,7 @@ Standalone test:
 import os
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
+from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration, Command
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
@@ -29,6 +30,12 @@ def generate_launch_description():
 
     pkg_dir = get_package_share_directory('final_year_pkg')
     urdf_file = os.path.join(pkg_dir, 'urdf', 'my_bot.urdf.xacro')
+
+    enable_visual_odometry_arg = DeclareLaunchArgument(
+        'enable_visual_odometry',
+        default_value='true',
+        description='Launch visual odometry node'
+    )
 
     # Robot State Publisher — reads URDF, publishes TF
     robot_state_publisher = Node(
@@ -90,6 +97,7 @@ def generate_launch_description():
         executable='visual_odometry_node.py',
         name='visual_odometry_node',
         output='screen',
+        condition=IfCondition(LaunchConfiguration('enable_visual_odometry')),
         parameters=[{
             'camera_topic': '/image',
             'publish_tf': 'false',    # false: odom_frame==base_frame in SLAM, TF not needed
@@ -104,6 +112,7 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
+        enable_visual_odometry_arg,
         robot_state_publisher,
         joint_state_publisher,
         static_tf_base,

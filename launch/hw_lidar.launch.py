@@ -48,22 +48,6 @@ def generate_launch_description():
             'angle_compensate': True,
             'scan_mode': 'Standard',
         }],
-        remappings=[
-            ('scan', '/scan_raw'),  # publish full 360° to /scan_raw
-        ]
-    )
-
-    # Crop scan to front 180°: -π/2 (-90°) to +π/2 (+90°)
-    # Simple Python node — avoids laser_filters YAML parsing issues in ROS2
-    scan_filter_node = Node(
-        package='final_year_pkg',
-        executable='scan_filter_node.py',
-        name='scan_filter_node',
-        output='screen',
-        parameters=[{
-            'lower_angle': -1.5708,
-            'upper_angle':  1.5708,
-        }],
     )
 
     return LaunchDescription([
@@ -71,5 +55,4 @@ def generate_launch_description():
         baudrate_arg,
         frame_id_arg,
         rplidar_node,
-        scan_filter_node,
     ])
