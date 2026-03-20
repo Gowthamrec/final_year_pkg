@@ -19,20 +19,17 @@ class ObjectDetectionNode(Node):
     def __init__(self):
         super().__init__('object_detection_node')
         
-        # Declare parameters as strings (matching launch file types)
+        # Declare parameters with correct types
         self.declare_parameter('camera_topic', '/camera/image_raw')
         self.declare_parameter('model_path', 'yolov8n.pt')
-        self.declare_parameter('confidence_threshold', '0.5')  # String, not float
-        self.declare_parameter('enable_visualization', 'true')  # String, not bool
+        self.declare_parameter('confidence_threshold', 0.5)  # Float type
+        self.declare_parameter('enable_visualization', True)  # Bool type
         
-        # Get parameters and convert to proper types
+        # Get parameters
         self.camera_topic = self.get_parameter('camera_topic').value
         model_path = self.get_parameter('model_path').value
-        conf_threshold = self.get_parameter('confidence_threshold').value
-        self.confidence_threshold = float(conf_threshold)
-            
-        enable_vis = self.get_parameter('enable_visualization').value
-        self.enable_visualization = enable_vis.lower() == 'true'
+        self.confidence_threshold = self.get_parameter('confidence_threshold').value
+        self.enable_visualization = self.get_parameter('enable_visualization').value
         
         # Initialize YOLO
         try:

@@ -40,7 +40,7 @@ def generate_launch_description():
         name='rplidar_node',
         output='screen',
         respawn=True,
-        respawn_delay=3.0,
+        respawn_delay=5.0,
         parameters=[{
             'serial_port': LaunchConfiguration('serial_port'),
             'serial_baudrate': LaunchConfiguration('serial_baudrate'),

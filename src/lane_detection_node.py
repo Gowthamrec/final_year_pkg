@@ -16,16 +16,15 @@ class LaneDetectionNode(Node):
     def __init__(self):
         super().__init__('lane_detection_node')
         
-        # Declare parameters as strings (matching launch file types)
+        # Declare parameters (enable_visualization as BOOL, matching object_detection_node)
         self.declare_parameter('camera_topic', '/camera/image_raw')
-        self.declare_parameter('enable_visualization', 'true')  # String, not bool
+        self.declare_parameter('enable_visualization', False)  # Bool type
         self.declare_parameter('lower_hsv', [0, 0, 200])
         self.declare_parameter('upper_hsv', [180, 30, 255])
         
         # Get parameters
         self.camera_topic = self.get_parameter('camera_topic').value
-        enable_vis = self.get_parameter('enable_visualization').value
-        self.enable_visualization = enable_vis.lower() == 'true'
+        self.enable_visualization = self.get_parameter('enable_visualization').value  # Bool type
             
         lower_hsv = self.get_parameter('lower_hsv').value
         upper_hsv = self.get_parameter('upper_hsv').value

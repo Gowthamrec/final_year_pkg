@@ -77,7 +77,8 @@ def generate_launch_description():
             'image_height': LaunchConfiguration('image_height'),
             'framerate': LaunchConfiguration('framerate'),
             'camera_frame_id': 'camera_link',
-            'pixel_format': 'mjpeg2rgb',
+            'camera_info_url': '',
+            'pixel_format': 'yuyv',
             'camera_name': 'usb_cam',
             'io_method': 'mmap',
         }],
@@ -106,7 +107,7 @@ def generate_launch_description():
             'camera_topic': '/image',
             'model_path': LaunchConfiguration('yolo_model'),
             'confidence_threshold': LaunchConfiguration('detection_confidence'),
-            'enable_visualization': 'true',
+            'enable_visualization': True,
         }]
     )
 

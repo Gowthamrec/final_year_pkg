@@ -27,12 +27,12 @@ from launch_ros.descriptions import ParameterFile
 def generate_launch_description():
 
     pkg_dir = get_package_share_directory('final_year_pkg')
-    default_params = os.path.join(pkg_dir, 'config', 'nav2.yaml')
+    default_params = os.path.join(pkg_dir, 'config', 'nav2_hardware.yaml')
 
     params_arg = DeclareLaunchArgument(
         'params_file',
         default_value=default_params,
-        description='Nav2 parameters file'
+        description='Nav2 parameters file (hardware version)'
     )
 
     stdout_env = SetEnvironmentVariable('RCUTILS_LOGGING_BUFFERED_STREAM', '1')

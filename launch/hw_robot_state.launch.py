@@ -61,7 +61,9 @@ def generate_launch_description():
         parameters=[{'use_sim_time': False}]
     )
 
-    # Static TF: base_footprint → base_link  (if not in URDF)
+    # Static TF: base_footprint → base_link  (URDF parent/child)
+    # This must be published separately because robot_state_publisher
+    # doesn't broadcast the base_joint transform on hardware
     static_tf_base = Node(
         package='tf2_ros',
         executable='static_transform_publisher',

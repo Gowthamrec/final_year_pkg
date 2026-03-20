@@ -100,7 +100,8 @@ class SensorFusionNode(Node):
             angle_inc = msg.angle_increment
             half_range_rad = math.radians(self.lidar_angle_range / 2.0)
 
-            angles = np.arange(angle_min, angle_max, angle_inc)
+            # Create angles array with exact length matching ranges
+            angles = angle_min + np.arange(len(ranges)) * angle_inc
             mask = np.abs(angles) <= half_range_rad
             relevant = ranges[mask]
 

@@ -45,7 +45,7 @@ def generate_launch_description():
 
     pkg_dir = get_package_share_directory('final_year_pkg')
     launch_dir = os.path.join(pkg_dir, 'launch')
-    default_map = os.path.join(pkg_dir, 'map', 'my_map.yaml')
+    default_map = os.path.join(pkg_dir, 'map', 'test_map1.yaml')
 
     # ── Launch Arguments ─────────────────────────────────────────────────────
     map_arg = DeclareLaunchArgument(
@@ -60,7 +60,7 @@ def generate_launch_description():
     )
     camera_device_arg = DeclareLaunchArgument(
         'camera_device',
-        default_value='/dev/video2',
+        default_value='/dev/video3',
         description='Video device for USB webcam'
     )
 
